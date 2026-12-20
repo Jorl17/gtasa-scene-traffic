@@ -23,6 +23,9 @@ The add-on separates the two values:
 - Its distant traffic is drawn by the mod itself, without collision, and swapped for real cars near the player. While
   the game asks for 0 that swap cannot happen, so the add-on also skips that drawing, and no stand-in drives through a
   cutscene. The original game has no distant traffic at all.
+- The traffic mod also makes the distance at which the game removes a random car larger, so cars that the original game
+  removes when a scene starts stayed and drove into it. While the game asks for 0, the add-on runs that removal with
+  the distances of the original game.
 
 It never removes a car. Without the traffic mod the game behaves as the original game.
 

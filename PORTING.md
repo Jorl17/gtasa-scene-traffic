@@ -49,3 +49,8 @@ more inside the event.
 Its distant traffic is drawn at offset `0x297F0` (first bytes `55 8B EC 83 E4 F8`, no arguments), the only place that
 calls `RpAtomicRender` (`0x7491C0`); a stub at `0x363C0` calls it and then jumps on into the game's drawing. These
 cars are not in the game's vehicle pool, which is why they have no collision.
+
+`CCarCtrl::PossiblyRemoveVehicle` (`0x424F80`, cdecl, first bytes `83 EC 2C 56 8B 74 24 34`) computes the removal
+distance from the immediate 45.0 at `0x4250E2`, the immediate 70.0 at `0x42510F` and the factor 1/170 at `0x858F94`.
+SA-TrafficEnhanced reads all three as its base values (around offset `0x33BA9`) and writes larger ones. It calls the
+function through its own wrapper, not by patching its start.

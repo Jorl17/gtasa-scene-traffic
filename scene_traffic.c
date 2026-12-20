@@ -23,6 +23,10 @@
  * cannot happen, so we also skip that drawing, and no stand-in drives through a cutscene; the original game has no
  * distant traffic at all.
  *
+ * The game removes a random car that is too far away in CCarCtrl::PossiblyRemoveVehicle, and the traffic mod makes
+ * those distances larger. So cars that the original game removes when a scene starts stayed, and drove into the
+ * scene. While the game asks for 0 we run that function with the distances of the original game.
+ *
  * CPopulation::AddToPopulation (0x614846) also reads the density; it sees the traffic mod's value, as without us.
  * PORTING.md lists the addresses and how to check them. */
 #define WIN32_LEAN_AND_MEAN
@@ -38,6 +42,22 @@
 #define GENERATE_ONE_RANDOM_CAR 0x430050u     /* CCarCtrl::GenerateOneRandomCar, cdecl */
 #define CUTSCENE_RUNNING 0xB5F851u            /* CCutsceneMgr::ms_running (bool) */
 #define NUM_RANDOM_CARS 0x969094u             /* CCarCtrl::NumRandomCars (int32) */
+#define POSSIBLY_REMOVE_VEHICLE 0x424F80u     /* CCarCtrl::PossiblyRemoveVehicle(CVehicle*), cdecl */
+
+/* The removal distances in PossiblyRemoveVehicle that the traffic mod changes, with the values in the exe: the
+ * operands of "mov dword [esp+0x34], 45.0" and "mov dword [esp+0x34], 70.0", and a scale factor in .rdata. */
+typedef struct {
+    uintptr_t at;
+    float original;
+} RemovalDistance;
+static const RemovalDistance kRemovalDistances[] = {
+    {0x4250E2, 45.0f},
+    {0x42510F, 70.0f},
+    {0x858F94, 1.0f / 170.0f},
+};
+#define REMOVAL_DISTANCE_COUNT ((int)(sizeof kRemovalDistances / sizeof kRemovalDistances[0]))
+/* sub esp, 0x2C; push esi; mov esi, [esp+0x34]: the first instructions of PossiblyRemoveVehicle. */
+static const unsigned char kPossiblyRemoveStart[] = {0x83, 0xEC, 0x2C, 0x56, 0x8B, 0x74, 0x24, 0x34};
 
 /* The instructions that use the density as the game's own value: the opcode bytes before the address operand. */
 typedef struct {
@@ -83,6 +103,7 @@ static ModFunction g_mod_functions[] = {
 static volatile float g_game_density = 1.0f; /* the density the game and its scripts ask for */
 static void (*g_generate_random_cars)(void);
 static void (*g_one_random_car)(void);        /* the traffic mod's generator, or the game's */
+static void (*g_possibly_remove_vehicle)(void *vehicle);
 static int g_gate_tried;
 static float g_logged_density = 1.0f;
 static int g_logged_cutscene;
@@ -157,6 +178,45 @@ static void pair_event_gate(void) { mod_function_gate(1); }
 static void distant_traffic_gate(void) { mod_function_gate(2); }
 static void (*const kModFunctionGates[])(void) = {tow_truck_gate, pair_event_gate, distant_traffic_gate};
 
+/* While the game asks for no traffic, remove random cars at the distances of the original game. */
+static void possibly_remove_vehicle_gate(void *vehicle) {
+    if (g_game_density > 0.0f) {
+        g_possibly_remove_vehicle(vehicle);
+        return;
+    }
+    float mod[REMOVAL_DISTANCE_COUNT];
+    for (int i = 0; i < REMOVAL_DISTANCE_COUNT; i++) {
+        volatile float *value = (volatile float *)kRemovalDistances[i].at;
+        mod[i] = *value;
+        *value = kRemovalDistances[i].original;
+    }
+    g_possibly_remove_vehicle(vehicle);
+    for (int i = 0; i < REMOVAL_DISTANCE_COUNT; i++) *(volatile float *)kRemovalDistances[i].at = mod[i];
+}
+
+static void install_removal_gate(void) {
+    unsigned char *target = (unsigned char *)POSSIBLY_REMOVE_VEHICLE;
+    if (memcmp(target, kPossiblyRemoveStart, sizeof kPossiblyRemoveStart) != 0) {
+        log_line("CCarCtrl::PossiblyRemoveVehicle starts with bytes we do not know: no gate.");
+        return;
+    }
+    /* The gate writes these values on every call, so we make them writable once here. */
+    for (int i = 0; i < REMOVAL_DISTANCE_COUNT; i++) {
+        DWORD old;
+        if (!VirtualProtect((void *)kRemovalDistances[i].at, 4, PAGE_EXECUTE_READWRITE, &old)) return;
+    }
+    unsigned char *tramp = VirtualAlloc(NULL, 16, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    if (!tramp) return;
+    memcpy(tramp, target, sizeof kPossiblyRemoveStart);
+    tramp[sizeof kPossiblyRemoveStart] = 0xE9;
+    *(int *)(tramp + sizeof kPossiblyRemoveStart + 1) =
+        (int)((target + sizeof kPossiblyRemoveStart) - (tramp + sizeof kPossiblyRemoveStart + 5));
+    g_possibly_remove_vehicle = (void (*)(void *))(void *)tramp;
+    unsigned char jump[5] = {0xE9};
+    *(int *)(jump + 1) = (int)((unsigned char *)(void *)possibly_remove_vehicle_gate - (target + 5));
+    if (write_code(target, jump, sizeof jump)) log_line("Gate in front of CCarCtrl::PossiblyRemoveVehicle.");
+}
+
 /* Gate those functions of the traffic mod, if its plugin is loaded and its code is the version we know. */
 static void install_mod_function_gates(void) {
     unsigned char *mod = (unsigned char *)GetModuleHandleA("SATrafficEnhanced.asi");
@@ -210,6 +270,7 @@ static void generate_random_cars_hook(void) {
         g_gate_tried = 1;
         install_gate();
         install_mod_function_gates();
+        install_removal_gate();
     }
     float game = g_game_density;
     int cutscene = *(volatile unsigned char *)CUTSCENE_RUNNING != 0;
