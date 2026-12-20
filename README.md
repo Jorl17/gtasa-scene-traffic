@@ -1,19 +1,20 @@
 # AppRecipes.SceneTraffic.asi
 
-Calm traffic during cutscenes and scripted scenes in GTA San Andreas 1.0 US, for use with SA-TrafficEnhanced.
+Fewer new cars during missions and scripted scenes in GTA San Andreas 1.0 US, for use with SA-TrafficEnhanced.
 
-SA-TrafficEnhanced draws distant traffic as cars without collision and swaps them for real traffic near the player.
-The game creates no traffic while a cutscene runs, so those stand-ins stay, and the cars of a cutscene drive through
-them, for example the police car in the opening cutscene.
+SA-TrafficEnhanced doubles the traffic. Cars driven by mission scripts often have no collision, so in scripted scenes,
+such as the drive in the opening scene, other traffic passes through them, and with double traffic that happens often.
 
-- During a cutscene or a scene with the widescreen bars, the add-on hides every random car without collision and shows
-  it again when the scene ends. It deletes nothing.
-- During a scene with the widescreen bars that is not a cutscene, the game creates random cars only while there are
-  fewer than `SceneMaxCars`, and the burst of up to 100 cars after a cutscene is skipped.
+The add-on never removes a car. It only stops the game from adding random cars:
 
-Settings are in `AppRecipes.SceneTraffic.ini` next to the add-on. The add-on writes `AppRecipes.SceneTraffic.log`:
-when each scene starts and ends, how many cars it hid, and how often a hidden car was visible again during the scene
-(which would mean another mod shows it again every frame).
+- while a mission runs, once there are `MissionMaxCars` random cars or more (18, about the game's own amount);
+- during a scene with the widescreen bars, once there are `SceneMaxCars` or more (15), and it skips the burst of up to
+  100 cars the game makes right after a cutscene.
+
+Outside missions and scenes, traffic is as the traffic mod makes it.
+
+Settings are in `AppRecipes.SceneTraffic.ini` next to the add-on. The add-on writes `AppRecipes.SceneTraffic.log` with
+every change between free roam, mission and scene, and the number of random cars at that moment.
 
 Build with llvm-mingw:
 
