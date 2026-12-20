@@ -17,6 +17,10 @@ The add-on separates the two values:
   own), the add-on creates no car while the game asks for 0, and otherwise multiplies the traffic mod's density by
   what the game asks for while the generator runs.
 
+- SA-TrafficEnhanced also builds cars for two features outside that generator, a tow truck and a scripted event with
+  a pair of cars. While the game asks for 0, the add-on returns from both at once; they are steps of the mod's state
+  machines and start on a later frame.
+
 It never removes a car. Without the traffic mod the game behaves as the original game.
 
 `AppRecipes.SceneTraffic.log` records each change of the density the game asks for and each start and end of a

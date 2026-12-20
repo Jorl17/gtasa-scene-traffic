@@ -15,6 +15,10 @@
  * game asks for while its generator runs. Without the traffic mod, the variable keeps the 1.0 the exe starts with, so
  * the game's generator sees exactly the density the game asked for, as in the original game.
  *
+ * SA-TrafficEnhanced also builds cars of its own for two features, a tow truck and a scripted event with a pair of
+ * cars, outside the car generator. Both are steps of its state machines that try again on the next frame when they
+ * return without doing anything, so while the game asks for 0 we return from them at once, and they start later.
+ *
  * CPopulation::AddToPopulation (0x614846) also reads the density; it sees the traffic mod's value, as without us.
  * PORTING.md lists the addresses and how to check them. */
 #define WIN32_LEAN_AND_MEAN
@@ -53,6 +57,23 @@ static const DensityAccess kAccesses[] = {
 static const unsigned char kGenerateRandomCarsStart[] = {0xA0, 0x51, 0xF8, 0xB5, 0x00, 0x84, 0xC0, 0x74, 0x08};
 /* In the 1.0 US exe GenerateOneRandomCar starts with "nop; jmp 0x403AEE". */
 static const unsigned char kOneRandomCarStart[] = {0x90, 0xE9};
+
+/* SA-TrafficEnhanced 1.0.8 functions that build cars outside the car generator, as offsets from its image base, with
+ * their first bytes. The tow truck's sixth to ninth bytes are an absolute address that moves with the base, so we
+ * compare only its first five. */
+typedef struct {
+    uint32_t rva;
+    unsigned char start[6];
+    int compared; /* bytes of start to compare */
+    int stolen;   /* whole instructions copied to the trampoline */
+    const char *what;
+    void (*original)(void);
+} ModSpawner;
+static ModSpawner g_spawners[] = {
+    {0x45840, {0x55, 0x8B, 0xEC, 0x8B, 0x0D, 0x00}, 5, 9, "tow truck", NULL},
+    {0x120A0, {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF8}, 6, 6, "event with a pair of cars", NULL},
+};
+#define SPAWNER_COUNT ((int)(sizeof g_spawners / sizeof g_spawners[0]))
 
 static volatile float g_game_density = 1.0f; /* the density the game and its scripts ask for */
 static void (*g_generate_random_cars)(void);
@@ -119,6 +140,41 @@ static void generate_one_random_car_gate(void) {
     *density = mod;
 }
 
+static void spawner_gate(int index) {
+    if (g_game_density <= 0.0f) {
+        g_blocked++;
+        return;
+    }
+    g_spawners[index].original();
+}
+static void tow_truck_gate(void) { spawner_gate(0); }
+static void pair_event_gate(void) { spawner_gate(1); }
+static void (*const kSpawnerGates[])(void) = {tow_truck_gate, pair_event_gate};
+
+/* Gate the traffic mod's own car builders, if its plugin is loaded and its code is the version we know. */
+static void install_spawner_gates(void) {
+    unsigned char *mod = (unsigned char *)GetModuleHandleA("SATrafficEnhanced.asi");
+    if (!mod) return;
+    for (int i = 0; i < SPAWNER_COUNT; i++) {
+        unsigned char *target = mod + g_spawners[i].rva;
+        if (memcmp(target, g_spawners[i].start, (size_t)g_spawners[i].compared) != 0) {
+            log_line("SA-TrafficEnhanced's %s at +0x%X is not the code we know: not gated.", g_spawners[i].what,
+                     g_spawners[i].rva);
+            continue;
+        }
+        unsigned char *tramp = VirtualAlloc(NULL, 32, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+        if (!tramp) continue;
+        memcpy(tramp, target, (size_t)g_spawners[i].stolen);
+        tramp[g_spawners[i].stolen] = 0xE9;
+        *(int *)(tramp + g_spawners[i].stolen + 1) =
+            (int)((target + g_spawners[i].stolen) - (tramp + g_spawners[i].stolen + 5));
+        g_spawners[i].original = (void (*)(void))(void *)tramp;
+        unsigned char jump[5] = {0xE9};
+        *(int *)(jump + 1) = (int)((unsigned char *)(void *)kSpawnerGates[i] - (target + 5));
+        if (write_code(target, jump, sizeof jump)) log_line("Gate in front of SA-TrafficEnhanced's %s.", g_spawners[i].what);
+    }
+}
+
 /* Put the gate at the start of GenerateOneRandomCar, in front of whatever jump is there. */
 static void install_gate(void) {
     unsigned char *target = (unsigned char *)GENERATE_ONE_RANDOM_CAR;
@@ -147,6 +203,7 @@ static void generate_random_cars_hook(void) {
     if (!g_gate_tried) {
         g_gate_tried = 1;
         install_gate();
+        install_spawner_gates();
     }
     float game = g_game_density;
     int cutscene = *(volatile unsigned char *)CUTSCENE_RUNNING != 0;

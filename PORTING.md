@@ -37,3 +37,11 @@ In its plugin, a table at `0x1009ED24` holds the pointer to the density. It read
 (`0x10033B95`) and writes `preset factor x base x time of day factor` into it (`0x100356F8`). Its generator at
 `0x1002BBD0` reads it (`0x1002BC53`). It patches GenerateRandomCars only from `0x434222` on, so the start of that
 function stays free.
+
+It also builds cars outside its generator: a tow truck in the function at offset `0x45840` (model 525, first bytes
+`55 8B EC 8B 0D` and an absolute address) and an event with a pair of cars at offset `0x120A0` (first bytes
+`55 8B EC 83 E4 F8`), both called from its state machines (`0x46120` and `0x3B8C0`), which call them again on a later
+frame if they do nothing. The plugin loads at a different base each time (`DYNAMIC_BASE`), so the add-on finds it with
+`GetModuleHandle` and adds the offsets. Ghidra (`analyzeHeadless` with a script that decompiles the functions holding
+its calls to `CWorld::Add`, `0x563220`) shows all four places where it adds cars: these two, its generator, and one
+more inside the event.
