@@ -1,26 +1,26 @@
 # AppRecipes.SceneTraffic.asi
 
-Fewer new cars during missions and scripted scenes in GTA San Andreas 1.0 US, for use with SA-TrafficEnhanced.
+Makes SA-TrafficEnhanced follow the traffic density that GTA San Andreas 1.0 US and its scripts ask for.
 
-SA-TrafficEnhanced doubles the traffic. Cars driven by mission scripts often have no collision, so in scripted scenes,
-such as the drive in the opening scene, other traffic passes through them, and with double traffic that happens often.
+The game sets `CCarCtrl::CarDensityMultiplier` to 1 at start-up, to 0 for the whole length of every cutscene, and to
+whatever a mission script asks for with `SET_CAR_DENSITY_MULTIPLIER`, often 0 during a scripted scene. SA-TrafficEnhanced
+reads that value once as its base and then keeps writing its own density into the same variable. The game's 0 then
+lasts a moment at most, and cars drove into cutscenes, for example through the taxi and police car of the opening
+cutscene, which have no collision.
 
-The add-on never removes a car. It only stops the game from adding random cars:
+The add-on separates the two values:
 
-- while a mission runs, once there are `MissionMaxCars` random cars or more (18, about the game's own amount);
-- during a scene with the widescreen bars, once there are `SceneMaxCars` or more (15), and it skips the burst of up to
-  100 cars the game makes right after a cutscene;
-- whenever a script lowers the game's traffic density (`CCarCtrl::CarDensityMultiplier`, often 0 during scenes), once
-  there are `MissionMaxCars` times that density or more, so at 0 it adds none;
-- while a cutscene runs or that density is 0, no random car at all, as in the original game, which sets the density to
-  0 for every cutscene. For this the add-on puts a check in front of SA-TrafficEnhanced's own car generator, which
-  replaces `CCarCtrl::GenerateOneRandomCar` (`0x430050`), on the first frame after the mod has installed it.
+- Every instruction in the game that writes the density, and the one where a cutscene saves it, uses a variable of the
+  add-on instead: the density the game asks for.
+- The traffic mod keeps writing its own density where it always has.
+- In front of the car generator (`CCarCtrl::GenerateOneRandomCar`, which the traffic mod replaces with a jump to its
+  own), the add-on creates no car while the game asks for 0, and otherwise multiplies the traffic mod's density by
+  what the game asks for while the generator runs.
 
-Outside missions and scenes, traffic is as the traffic mod makes it.
+It never removes a car. Without the traffic mod the game behaves as the original game.
 
-Settings are in `AppRecipes.SceneTraffic.ini` next to the add-on. The add-on writes `AppRecipes.SceneTraffic.log` with
-every change between free roam, mission and scene and every change of the script traffic density, with the number of
-random cars at that moment.
+`AppRecipes.SceneTraffic.log` records each change of the density the game asks for and each start and end of a
+cutscene, with the traffic mod's density, the number of random cars and how many cars were not created.
 
 Build with llvm-mingw:
 
