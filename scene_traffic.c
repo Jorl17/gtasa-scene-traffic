@@ -272,6 +272,7 @@ static void generate_random_cars_hook(void) {
         install_mod_function_gates();
         install_removal_gate();
     }
+#if 0 /* A line whenever the density or the cutscene state changes, with the number of cars. Turned off. */
     float game = g_game_density;
     int cutscene = *(volatile unsigned char *)CUTSCENE_RUNNING != 0;
     if (game != g_logged_density || cutscene != g_logged_cutscene) {
@@ -283,6 +284,7 @@ static void generate_random_cars_hook(void) {
         g_logged_cutscene = cutscene;
         g_blocked = 0;
     }
+#endif
     g_generate_random_cars();
 }
 
