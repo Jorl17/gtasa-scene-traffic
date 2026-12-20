@@ -12,6 +12,8 @@ give variables. Check each by disassembling the exe (`llvm-objdump -d --start-ad
 | `CCarCtrl::NumRandomCars` | `0x969094` | Compared with 45 (`cmp eax, 0x2d`) at `0x43421D` in GenerateRandomCars. SA-TrafficEnhanced patches that 45. |
 | `CCarCtrl::CountDownToCarsAtStart` | `0x9690C0` | Written in the first bytes above. |
 | `CCarCtrl::CarDensityMultiplier` | `0x8A5B20` | `StaticRef<float>(0x8A5B20)` in `CarCtrl.h`; set to 1.0 in `CCarCtrl::Init`, and by the script command SET_CAR_DENSITY_MULTIPLIER. |
+| `CCarCtrl::GenerateOneRandomCar` | `0x430050` | In the 1.0 US exe it starts with `90 E9` (`nop; jmp 0x403AEE`). SA-TrafficEnhanced 1.0.8 checks 6 bytes there and writes a jump to its own generator; the add-on follows whichever jump is there. |
+| `CCutsceneMgr::LoadCutsceneData_postload` | `0x5AFBC0` | Sets `CarDensityMultiplier` to 0 for the cutscene; `DeleteCutsceneData` puts the old value back. |
 | `CTheScripts::OnAMissionFlag` | `0xA476AC` | The offset of the $ONMISSION variable in `CTheScripts::ScriptSpace` (`0xA49960`); on a mission when that variable is 1, as `CTheScripts::IsPlayerOnAMission`. |
 
 SA-TrafficEnhanced 1.0.8 patches GenerateRandomCars only from `0x434222` on (the 45-car limit and one more byte) and
