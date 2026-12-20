@@ -36,8 +36,8 @@ static const unsigned char kExpected[] = {0xA0, 0x51, 0xF8, 0xB5, 0x00, 0x84, 0x
                                           0xC6, 0x05, 0xC0, 0x90, 0x96, 0x00, 0x02, 0xC3};
 #define STOLEN 5 /* the mov al, [0xB5F851] */
 
-typedef enum { STATE_FREE, STATE_MISSION, STATE_SCENE } State;
-static const char *const kStateNames[] = {"free roam", "mission", "scene with widescreen bars"};
+typedef enum { STATE_FREE, STATE_MISSION, STATE_SCENE, STATE_CUTSCENE } State;
+static const char *const kStateNames[] = {"free roam", "mission", "scene with widescreen bars", "cutscene"};
 
 static void (*g_original)(void);
 static int g_mission_max_cars = 18;
@@ -68,14 +68,22 @@ static int on_a_mission(void) {
 
 static void generate_random_cars_hook(void) {
     int cars = *(volatile int *)NUM_RANDOM_CARS;
-    State state = *(volatile unsigned char *)WIDESCREEN_ON && !*(volatile unsigned char *)CUTSCENE_RUNNING
-                      ? STATE_SCENE
-                      : on_a_mission() ? STATE_MISSION : STATE_FREE;
+    int mission = on_a_mission();
+    State state = *(volatile unsigned char *)CUTSCENE_RUNNING ? STATE_CUTSCENE
+                  : *(volatile unsigned char *)WIDESCREEN_ON  ? STATE_SCENE
+                  : mission                                   ? STATE_MISSION
+                                                              : STATE_FREE;
     float density = *(volatile float *)CAR_DENSITY_MULTIPLIER;
     if (state != g_state || density != g_density)
-        log_line("Now %s, script traffic density %.2f. Random cars: %d.", kStateNames[state], density, cars);
+        log_line("Now %s%s, script traffic density %.2f. Random cars: %d.", kStateNames[state],
+                 mission && state != STATE_MISSION ? " (on a mission)" : "", density, cars);
     g_state = state;
     g_density = density;
+    /* During a cutscene the game itself returns at once and adds no cars. */
+    if (state == STATE_CUTSCENE) {
+        g_original();
+        return;
+    }
     if (state == STATE_SCENE) *(volatile signed char *)COUNTDOWN_TO_CARS_AT_START = 0;
     int limit = state == STATE_SCENE ? g_scene_max_cars : state == STATE_MISSION ? g_mission_max_cars : -1;
     if (density < 1.0f) {
@@ -83,7 +91,12 @@ static void generate_random_cars_hook(void) {
         if (limit < 0 || scripted < limit) limit = scripted;
     }
     if (limit >= 0 && cars >= limit) return;
+    /* With the countdown at 1, the game now tries to add up to 100 cars at once. */
+    int burst = *(volatile signed char *)COUNTDOWN_TO_CARS_AT_START == 1;
     g_original();
+    if (burst)
+        log_line("The game's burst after loading or a cutscene added %d random cars (now %d).",
+                 *(volatile int *)NUM_RANDOM_CARS - cars, *(volatile int *)NUM_RANDOM_CARS);
 }
 
 static void install(HINSTANCE self) {
