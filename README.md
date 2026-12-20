@@ -9,12 +9,16 @@ The add-on never removes a car. It only stops the game from adding random cars:
 
 - while a mission runs, once there are `MissionMaxCars` random cars or more (18, about the game's own amount);
 - during a scene with the widescreen bars, once there are `SceneMaxCars` or more (15), and it skips the burst of up to
-  100 cars the game makes right after a cutscene.
+  100 cars the game makes right after a cutscene;
+- whenever a script lowers the game's traffic density (`CCarCtrl::CarDensityMultiplier`, often 0 during scenes), once
+  there are `MissionMaxCars` times that density or more, so at 0 it adds none. The traffic mod does not follow that
+  density itself.
 
 Outside missions and scenes, traffic is as the traffic mod makes it.
 
 Settings are in `AppRecipes.SceneTraffic.ini` next to the add-on. The add-on writes `AppRecipes.SceneTraffic.log` with
-every change between free roam, mission and scene, and the number of random cars at that moment.
+every change between free roam, mission and scene and every change of the script traffic density, with the number of
+random cars at that moment.
 
 Build with llvm-mingw:
 

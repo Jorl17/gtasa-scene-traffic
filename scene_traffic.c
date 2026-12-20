@@ -6,7 +6,10 @@
  *
  * - while a mission runs, once there are MissionMaxCars random cars or more;
  * - during a scene with the widescreen bars, once there are SceneMaxCars or more, and we skip the burst of up to 100
- *   cars that the game makes right after a cutscene.
+ *   cars that the game makes right after a cutscene;
+ * - whenever a script lowers the game's traffic density (CCarCtrl::CarDensityMultiplier, often 0 during scenes), once
+ *   there are MissionMaxCars times that density or more, so at 0 we add none. The traffic mod does not follow that
+ *   density itself.
  *
  * Outside missions and scenes, traffic is as the traffic mod makes it. During a cutscene the game itself adds no cars.
  *
@@ -26,6 +29,7 @@
 #define COUNTDOWN_TO_CARS_AT_START 0x9690C0u  /* CCarCtrl::CountDownToCarsAtStart (int8) */
 #define ON_A_MISSION_FLAG 0xA476ACu           /* CTheScripts::OnAMissionFlag: offset of $ONMISSION in ScriptSpace */
 #define SCRIPT_SPACE 0xA49960u                /* CTheScripts::ScriptSpace */
+#define CAR_DENSITY_MULTIPLIER 0x8A5B20u      /* CCarCtrl::CarDensityMultiplier (float), set by scripts */
 
 /* mov al, [0xB5F851]; test al, al; je +8; mov byte [0x9690C0], 2; ret */
 static const unsigned char kExpected[] = {0xA0, 0x51, 0xF8, 0xB5, 0x00, 0x84, 0xC0, 0x74, 0x08,
@@ -39,6 +43,7 @@ static void (*g_original)(void);
 static int g_mission_max_cars = 18;
 static int g_scene_max_cars = 15;
 static State g_state = STATE_FREE;
+static float g_density = 1.0f;
 static char g_log[MAX_PATH];
 
 static void log_line(const char *format, ...) {
@@ -66,14 +71,18 @@ static void generate_random_cars_hook(void) {
     State state = *(volatile unsigned char *)WIDESCREEN_ON && !*(volatile unsigned char *)CUTSCENE_RUNNING
                       ? STATE_SCENE
                       : on_a_mission() ? STATE_MISSION : STATE_FREE;
-    if (state != g_state) log_line("Now %s. Random cars: %d.", kStateNames[state], cars);
+    float density = *(volatile float *)CAR_DENSITY_MULTIPLIER;
+    if (state != g_state || density != g_density)
+        log_line("Now %s, script traffic density %.2f. Random cars: %d.", kStateNames[state], density, cars);
     g_state = state;
-    if (state == STATE_SCENE) {
-        *(volatile signed char *)COUNTDOWN_TO_CARS_AT_START = 0;
-        if (cars >= g_scene_max_cars) return;
-    } else if (state == STATE_MISSION && cars >= g_mission_max_cars) {
-        return;
+    g_density = density;
+    if (state == STATE_SCENE) *(volatile signed char *)COUNTDOWN_TO_CARS_AT_START = 0;
+    int limit = state == STATE_SCENE ? g_scene_max_cars : state == STATE_MISSION ? g_mission_max_cars : -1;
+    if (density < 1.0f) {
+        int scripted = (int)((float)g_mission_max_cars * (density > 0.0f ? density : 0.0f));
+        if (limit < 0 || scripted < limit) limit = scripted;
     }
+    if (limit >= 0 && cars >= limit) return;
     g_original();
 }
 
