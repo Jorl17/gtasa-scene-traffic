@@ -45,3 +45,7 @@ frame if they do nothing. The plugin loads at a different base each time (`DYNAM
 `GetModuleHandle` and adds the offsets. Ghidra (`analyzeHeadless` with a script that decompiles the functions holding
 its calls to `CWorld::Add`, `0x563220`) shows all four places where it adds cars: these two, its generator, and one
 more inside the event.
+
+Its distant traffic is drawn at offset `0x297F0` (first bytes `55 8B EC 83 E4 F8`, no arguments), the only place that
+calls `RpAtomicRender` (`0x7491C0`); a stub at `0x363C0` calls it and then jumps on into the game's drawing. These
+cars are not in the game's vehicle pool, which is why they have no collision.

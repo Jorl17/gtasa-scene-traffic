@@ -20,6 +20,9 @@ The add-on separates the two values:
 - SA-TrafficEnhanced also builds cars for two features outside that generator, a tow truck and a scripted event with
   a pair of cars. While the game asks for 0, the add-on returns from both at once; they are steps of the mod's state
   machines and start on a later frame.
+- Its distant traffic is drawn by the mod itself, without collision, and swapped for real cars near the player. While
+  the game asks for 0 that swap cannot happen, so the add-on also skips that drawing, and no stand-in drives through a
+  cutscene. The original game has no distant traffic at all.
 
 It never removes a car. Without the traffic mod the game behaves as the original game.
 
