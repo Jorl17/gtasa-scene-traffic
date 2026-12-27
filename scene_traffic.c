@@ -36,7 +36,7 @@
  * PORTING.md lists the addresses and how to check them. */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
-#include "../plugin-log/plugin_log.h"
+#include "plugin_log.h"
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
