@@ -1,14 +1,14 @@
 # Scene Traffic
 
-SA-TrafficEnhanced follows the traffic that cutscenes and missions ask for.
+[SA-TrafficEnhanced](https://www.nexusmods.com/gtasanandreas/mods/3115) follows the traffic that cutscenes and missions ask for.
 
 An add-on for GTA San Andreas. It is part of [my custom GTA San Andreas mod set](https://github.com/Jorl17/gtasa-mods), the way in which I play the game. That repository lists all the parts.
 
 ## What you need
 
 - GTA San Andreas **1.0 US** (`gta_sa.exe`). Other versions have other addresses, and Steam and Rockstar copies must be downgraded first.
-- [Mod Loader](https://github.com/thelink2012/modloader) and an ASI loader.
-- SA-TrafficEnhanced 1.0.8 by magentaturtle.
+- [Mod Loader](https://github.com/thelink2012/modloader) and an [ASI loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader).
+- [SA-TrafficEnhanced](https://www.nexusmods.com/gtasanandreas/mods/3115) 1.0.8 by magentaturtle.
 
 ## Install
 
