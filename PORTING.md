@@ -28,7 +28,7 @@ The add-on checks the opcode bytes and the address operand of all seven before i
 | What | Address | How to check |
 |---|---|---|
 | `CCarCtrl::GenerateRandomCars` | `0x4341C0` | First bytes `A0 51 F8 B5 00 84 C0 74 08` (it reads `CCutsceneMgr::ms_running` at `0xB5F851`). Called once per frame; the add-on hooks it to install the gate on the first frame. |
-| `CCarCtrl::GenerateOneRandomCar` | `0x430050` | In the exe it starts with `90 E9` (`nop; jmp 0x403AEE`). SA-TrafficEnhanced 1.0.8 checks 6 bytes there and writes a jump to its own generator, which reads the density through a pointer to `0x8A5B20`. The add-on follows whichever jump is there. |
+| `CCarCtrl::GenerateOneRandomCar` | `0x430050` | In the exe it starts with `90 E9` (`nop; jmp 0x403AEE`). [SA-TrafficEnhanced](https://www.nexusmods.com/gtasanandreas/mods/3115) 1.0.8 checks 6 bytes there and writes a jump to its own generator, which reads the density through a pointer to `0x8A5B20`. The add-on follows whichever jump is there. |
 | `CCarCtrl::NumRandomCars` | `0x969094` | Only for the log. |
 
 ## SA-TrafficEnhanced 1.0.8
@@ -52,7 +52,7 @@ cars are not in the game's vehicle pool, which is why they have no collision.
 
 `CCarCtrl::PossiblyRemoveVehicle` (`0x424F80`, cdecl, first bytes `83 EC 2C 56 8B 74 24 34`) computes the removal
 distance from the immediate 45.0 at `0x4250E2`, the immediate 70.0 at `0x42510F` and the factor 1/170 at `0x858F94`.
-SA-TrafficEnhanced reads all three as its base values (around offset `0x33BA9`) and writes larger ones. It calls the
+[SA-TrafficEnhanced](https://www.nexusmods.com/gtasanandreas/mods/3115) reads all three as its base values (around offset `0x33BA9`) and writes larger ones. It calls the
 function through its own wrapper, not by patching its start.
 
 Its frame function calls the generator `0x2BBD0` directly from `0x34F22`, `0x34FA0` and `0x35020`, up to 8 times in a frame, and not
