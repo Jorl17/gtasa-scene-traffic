@@ -1,69 +1,56 @@
 # Scene Traffic
 
-[SA-TrafficEnhanced](https://www.nexusmods.com/gtasanandreas/mods/3115) follows the traffic that cutscenes and missions ask for.
+Keeps the cars of [SA-TrafficEnhanced](https://www.nexusmods.com/gtasanandreas/mods/3115) out of cutscenes and mission scenes that should have no traffic. It also gives each place and hour a fitting number of cars: few in the countryside, almost none there at night, and no bicycles or tractors at night.
 
-An add-on for GTA San Andreas. It is part of [my custom GTA San Andreas mod set](https://github.com/Jorl17/gtasa-mods), the way in which I play the game. That repository lists all the parts.
+This is one part of [my custom GTA San Andreas mod set](https://github.com/Jorl17/gtasa-mods), the way in which I play the game.
 
 ## What you need
 
-- GTA San Andreas **1.0 US** (`gta_sa.exe`). Other versions have other addresses, and Steam and Rockstar copies must be downgraded first.
+- GTA San Andreas **1.0 US** (`gta_sa.exe`). If you have the Steam or the Rockstar version, downgrade it to 1.0 US first.
 - [Mod Loader](https://github.com/thelink2012/modloader) and an [ASI loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader).
 - [SA-TrafficEnhanced](https://www.nexusmods.com/gtasanandreas/mods/3115) 1.0.8 by magentaturtle.
+- Optional: [Proper Ped Density](https://www.patreon.com/jessica_natalia/posts/proper-ped-179264324) 0.2, for the number of cars by place and hour. We read its tables from `modloader/proper_ped_density/proper_ped_density.ini`, so its folder must have this name and be next to ours. Without it, there are as many cars at every hour.
+- [llvm-mingw](https://github.com/mstorsjo/llvm-mingw), to build the add-on. There is no finished file to download yet.
 
 ## Install
 
 1. Install everything under "What you need".
-2. Build the add-on, see "Build". There are no ready builds here yet.
-3. Close the game and put the `.asi` file and the `.ini` file into a new folder in `modloader`, for example `modloader/Scene Traffic/`.
-4. Start the game. The `.log` file next to the add-on says whether it works. To remove the add-on, delete the files again.
+2. Download this repository and build the add-on, see [Build and tests](#build-and-tests). You get the file `AppRecipes.SceneTraffic.asi`.
+3. Close the game. Make a new folder in `modloader`, for example `modloader/Scene Traffic`, and copy `AppRecipes.SceneTraffic.asi` and `AppRecipes.SceneTraffic.ini` into it.
+4. Start the game and load a save. Then open `AppRecipes.SceneTraffic.log`, which is in the same folder. The line `On: the traffic mod follows the density the game asks for.` means that the add-on works.
 
-I install my own setup with [App Recipes](https://github.com/Jorl17/app-recipes), my personal tool that puts a whole modded game together from a recipe. You do not need it for this add-on.
+To remove the add-on, delete that folder.
 
-## Details
+I normally install my whole game with [App Recipes](https://github.com/Jorl17/app-recipes), my personal installer. You do not need it here.
 
-Makes SA-TrafficEnhanced follow the traffic density that GTA San Andreas 1.0 US and its scripts ask for.
+## Settings
 
-The game sets `CCarCtrl::CarDensityMultiplier` to 1 at start-up, to 0 for the whole length of every cutscene, and to
-whatever a mission script asks for with `SET_CAR_DENSITY_MULTIPLIER`, often 0 during a scripted scene. SA-TrafficEnhanced
-reads that value once as its base and then keeps writing its own density into the same variable. The game's 0 then
-lasts a moment at most, and cars drove into cutscenes, for example through the taxi and police car of the opening
-cutscene, which have no collision.
+The settings are in `AppRecipes.SceneTraffic.ini`:
 
-The add-on separates the two values:
+- `Enabled`: 0 turns the add-on off.
+- `PlacesAndHours`: 1 makes the traffic depend on the area and the hour. 0 leaves the number of cars to the traffic mod.
 
-- Every instruction in the game that writes the density, and the one where a cutscene saves it, uses a variable of the
-  add-on instead: the density the game asks for.
-- The traffic mod keeps writing its own density where it always has.
-- In front of the car generator (`CCarCtrl::GenerateOneRandomCar`, which the traffic mod replaces with a jump to its
-  own), the add-on creates no car while the game asks for 0, and otherwise multiplies the traffic mod's density by
-  what the game asks for while the generator runs.
+## How it works
 
-- SA-TrafficEnhanced also builds cars for two features outside that generator, a tow truck and a scripted event with
-  a pair of cars. While the game asks for 0, the add-on returns from both at once; they are steps of the mod's state
-  machines and start on a later frame.
-- Its distant traffic is drawn by the mod itself, without collision, and swapped for real cars near the player. While
-  the game asks for 0 that swap cannot happen, so the add-on also skips that drawing, and no stand-in drives through a
-  cutscene. The original game has no distant traffic at all.
-- The traffic mod also makes the distance at which the game removes a random car larger, so cars that the original game
-  removes when a scene starts stayed and drove into it. While the game asks for 0, the add-on runs that removal with
-  the distances of the original game.
+**The problem.** The amount of traffic is one number, `CCarCtrl::CarDensityMultiplier`. The game sets it to 0 for every cutscene, and mission scripts set it with `SET_CAR_DENSITY_MULTIPLIER`, often to 0 for a scene. SA-TrafficEnhanced reads the number once and then writes its own density to the same place all the time, so the 0 of the game is lost. Cars then drive into cutscenes, for example through the taxi and the police car of the first one, which have no collision.
 
-It never removes a car. Without the traffic mod the game behaves as the original game.
+**Two numbers instead of one.** The seven instructions of the game that write or save the number now use a variable of ours. The traffic mod still uses the original place. Before a car is created, we look at our variable. When it is 0, we create no car. Otherwise we multiply the density of the traffic mod by it.
 
-`AppRecipes.SceneTraffic.log` records each change of the density the game asks for and each start and end of a
-cutscene, with the traffic mod's density, the number of random cars and how many cars were not created.
+**Other cars of the traffic mod.** While the game asks for 0, we also do the following:
 
-Build with llvm-mingw:
+- We skip two features of the traffic mod that create cars in another way, a tow truck and an event with a pair of cars. They start later.
+- We do not draw its distant traffic. These cars are only pictures without collision and could not become normal cars during a scene.
+- We remove cars at the distances of the original game. The traffic mod makes these distances larger, so cars would stay and drive into the scene.
 
-    i686-w64-mingw32-clang -O2 -Wall -Wextra -Werror -shared -s -static scene_traffic.c -o AppRecipes.SceneTraffic.asi
+**Places and hours.** We multiply the density by a share for the kind of area and the hour, from the tables of Proper Ped Density, so streets with few people also have few cars. Towns outside the cities have a share of their own. When the share is very small, a single car comes every few minutes. From 21:00 to 6:00 we choose other vehicles instead of bicycles, tractors and combine harvesters. The distant traffic does not change with the hour.
 
-PORTING.md lists the addresses and how to check them.
+The log contains each change of the density by the game, each cutscene and the number of cars. [PORTING.md](PORTING.md) lists the addresses and how to check them.
 
-## Addresses
+### Addresses in gta_sa.exe 1.0 US
 
-What we read, call or change in `gta_sa.exe` 1.0 US, with the names from the source:
+We read, call or change these addresses:
 
-| Address | Name | |
+| Address | Name in the source | What it is |
 |---|---|---|
 | `0x424CE0` | `CHOOSE_MODEL` | CCarCtrl::ChooseModel(int32 *car_group), cdecl: a model or -1 |
 | `0x424F80` | `POSSIBLY_REMOVE_VEHICLE` | CCarCtrl::PossiblyRemoveVehicle(CVehicle*), cdecl |
@@ -79,12 +66,30 @@ What we read, call or change in `gta_sa.exe` 1.0 US, with the names from the sou
 | `0xB70153` | `GAME_HOUR` | CClock::ms_nGameClockHours (uint8) |
 | `0xC0BC6C` | `ZONE_TYPE` | CPopCycle::m_nCurrentZoneType (int32), the order of popcycle.dat |
 
-## Settings
+### Offsets in SATrafficEnhanced.asi 1.0.8
 
-`AppRecipes.SceneTraffic.ini` has the settings, each with an explanation.
+The offsets count from the start of the loaded file:
 
-Tests: `test_scene_traffic.c`. The comment at the top of each one says how to run it.
+| Address | Name in the source | What it is |
+|---|---|---|
+| `0x120A0` | `g_mod_functions` | the event with a pair of cars |
+| `0x297F0` | `g_mod_functions` | draws the distant traffic |
+| `0x2BBD0` | `g_mod_functions` | creates cars |
+| `0x45840` | `g_mod_functions` | the tow truck |
+
+## Build and tests
+
+Put the `bin` folder of llvm-mingw in `PATH` and run this in a shell such as Git Bash:
+
+    sh build.sh
+
+`build.sh` builds only the add-on.
+
+The test checks the number of cars for places and hours. It needs the settings file of your own Proper Ped Density:
+
+    i686-w64-mingw32-clang -O1 -static -o test_scene_traffic.exe test_scene_traffic.c
+    test_scene_traffic.exe <proper_ped_density.ini>
 
 ## Licence
 
-GNU General Public License, version 3, see [LICENSE](LICENSE). GTA San Andreas belongs to Rockstar Games, and the other mods to their authors. This project has no connection to them.
+GNU General Public License, version 3, see [LICENSE](LICENSE). GTA San Andreas belongs to Rockstar Games, and the other mods belong to their authors. This project has no connection to them.
