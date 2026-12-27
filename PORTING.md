@@ -54,3 +54,6 @@ cars are not in the game's vehicle pool, which is why they have no collision.
 distance from the immediate 45.0 at `0x4250E2`, the immediate 70.0 at `0x42510F` and the factor 1/170 at `0x858F94`.
 SA-TrafficEnhanced reads all three as its base values (around offset `0x33BA9`) and writes larger ones. It calls the
 function through its own wrapper, not by patching its start.
+
+Its frame function calls the generator `0x2BBD0` directly from `0x34F22`, `0x34FA0` and `0x35020`, up to 8 times in a frame, and not
+through `0x430050`. So the gate has to be at the start of `0x2BBD0`. A rule for the number of cars has to cover all four places above.
