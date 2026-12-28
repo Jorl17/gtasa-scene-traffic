@@ -1,6 +1,6 @@
 # Scene Traffic
 
-Keeps the cars of [SA-TrafficEnhanced](https://www.nexusmods.com/gtasanandreas/mods/3115) out of cutscenes and mission scenes that should have no traffic. It also gives each place and hour a fitting number of cars: few in the countryside, almost none there at night, and no bicycles or tractors at night.
+Keeps the cars of [SA-TrafficEnhanced](https://www.nexusmods.com/gtasanandreas/mods/3115) out of cutscenes and mission scenes that should have no traffic. You also see a fitting number of cars for each place and hour: few in the countryside, almost none there at night, and no bicycles or tractors at night.
 
 This is one part of [my custom GTA San Andreas mod set](https://github.com/Jorl17/gtasa-mods), the way in which I play the game.
 
@@ -9,7 +9,7 @@ This is one part of [my custom GTA San Andreas mod set](https://github.com/Jorl1
 - GTA San Andreas **1.0 US** (`gta_sa.exe`). If you have the Steam or the Rockstar version, downgrade it to 1.0 US first.
 - [Mod Loader](https://github.com/thelink2012/modloader) and an [ASI loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader).
 - [SA-TrafficEnhanced](https://www.nexusmods.com/gtasanandreas/mods/3115) 1.0.8 by magentaturtle.
-- Optional: [Proper Ped Density](https://www.patreon.com/jessica_natalia/posts/proper-ped-179264324) 0.2, for the number of cars by place and hour. We read its tables from `modloader/proper_ped_density/proper_ped_density.ini`, so its folder must have this name and be next to ours. Without it, there are as many cars at every hour.
+- Optional: [Proper Ped Density](https://www.patreon.com/jessica_natalia/posts/proper-ped-179264324) 0.2, for the number of cars by place and hour. We read the tables from `modloader/proper_ped_density/proper_ped_density.ini`, so that folder must have this name and be next to ours. Without it, there are as many cars at every hour.
 - [llvm-mingw](https://github.com/mstorsjo/llvm-mingw), to build the add-on. There is no finished file to download yet.
 
 ## Install
@@ -32,17 +32,17 @@ The settings are in `AppRecipes.SceneTraffic.ini`:
 
 ## How it works
 
-**The problem.** The amount of traffic is one number, `CCarCtrl::CarDensityMultiplier`. The game sets it to 0 for every cutscene, and mission scripts set it with `SET_CAR_DENSITY_MULTIPLIER`, often to 0 for a scene. [SA-TrafficEnhanced](https://www.nexusmods.com/gtasanandreas/mods/3115) reads the number once and then writes its own density to the same place all the time, so the 0 of the game is lost. Cars then drive into cutscenes, for example through the taxi and the police car of the first one, which have no collision.
+**The problem.** The amount of traffic is one number, `CCarCtrl::CarDensityMultiplier`. It is set to 0 for every cutscene, and in missions with `SET_CAR_DENSITY_MULTIPLIER`, often to 0 for a scene. [SA-TrafficEnhanced](https://www.nexusmods.com/gtasanandreas/mods/3115) reads the number once and then writes another density to the same place all the time, so the 0 of the game is lost. Cars then drive into cutscenes, for example through the taxi and the police car of the first one, which have no collision.
 
 **Two numbers instead of one.** The seven instructions of the game that write or save the number now use a variable of ours. The traffic mod still uses the original place. Before a car is created, we look at our variable. When it is 0, we create no car. Otherwise we multiply the density of the traffic mod by it.
 
 **Other cars of the traffic mod.** While the game asks for 0, we also do the following:
 
 - We skip two features of the traffic mod that create cars in another way, a tow truck and an event with a pair of cars. They start later.
-- We do not draw its distant traffic. These cars are only pictures without collision and could not become normal cars during a scene.
+- We do not draw the distant traffic. These cars are only pictures without collision and could not become normal cars during a scene.
 - We remove cars at the distances of the original game. The traffic mod makes these distances larger, so cars would stay and drive into the scene.
 
-**Places and hours.** We multiply the density by a share for the kind of area and the hour, from the tables of [Proper Ped Density](https://www.patreon.com/jessica_natalia/posts/proper-ped-179264324), so streets with few people also have few cars. Towns outside the cities have a share of their own. When the share is very small, a single car comes every few minutes. From 21:00 to 6:00 we choose other vehicles instead of bicycles, tractors and combine harvesters. The distant traffic does not change with the hour.
+**Places and hours.** We multiply the density by a share for the kind of area and the hour, from the tables of [Proper Ped Density](https://www.patreon.com/jessica_natalia/posts/proper-ped-179264324), so streets with few people also have few cars. There is a separate share for towns outside the cities. When the share is very small, a single car comes every few minutes. From 21:00 to 6:00 we choose other vehicles instead of bicycles, tractors and combine harvesters. The distant traffic does not change with the hour.
 
 The log contains each change of the density by the game, each cutscene and the number of cars. [PORTING.md](PORTING.md) lists the addresses and how to check them.
 
@@ -85,7 +85,7 @@ Put the `bin` folder of [llvm-mingw](https://github.com/mstorsjo/llvm-mingw) in 
 
 `build.sh` builds only the add-on.
 
-The test checks the number of cars for places and hours. It needs the settings file of your own [Proper Ped Density](https://www.patreon.com/jessica_natalia/posts/proper-ped-179264324):
+The test checks the number of cars for places and hours. For this you need the settings file of your own [Proper Ped Density](https://www.patreon.com/jessica_natalia/posts/proper-ped-179264324):
 
     i686-w64-mingw32-clang -O1 -static -o test_scene_traffic.exe test_scene_traffic.c
     test_scene_traffic.exe <proper_ped_density.ini>
